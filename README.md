@@ -1,8 +1,6 @@
 # Stopline
 
-A traffic-signal lab for one four-leg junction, running Webster fixed-time, actuated and max-pressure control on identical arrivals: max-pressure cuts mean delay 21% and peak queues 30%, and the repo shows the demand where it stops winning. **[Live demo →](https://garvitbhardwaj.dev/stopline/)** · [Source](https://github.com/GarvitOfficial/stopline)
-
-Built for UrbanForge: Engineering Tomorrow's Cities, submitted 27 December 2026.
+**[Live demo](https://garvitbhardwaj.dev/stopline/)** · [Source](https://github.com/GarvitOfficial/stopline)
 
 [![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://garvitbhardwaj.dev/stopline/)
 ![dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
@@ -10,14 +8,24 @@ Built for UrbanForge: Engineering Tomorrow's Cities, submitted 27 December 2026.
 ![tests](https://img.shields.io/badge/tests-node%20--test-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-blue)
 
+**Adaptive signal control for a saturated four-leg junction.**
+
 Most signalised junctions run a timing plan: one cycle length and four green splits, computed
 once from a traffic count, then run open loop for years. Stopline is a control lab that asks what
 that plan leaves on the table. It simulates one four-leg intersection vehicle by vehicle, runs
 three controllers against identical traffic, and measures the difference in delay, queueing,
 pedestrian service and idling emissions.
 
-The gains are largest when demand moves, which is
-most of the day. Past about 895 veh/h per approach the fixed plan wins again, and the repo says so.
+The short version: **mean vehicle delay falls 21% against a Webster-timed fixed plan across seven
+demand scenarios, and peak queues fall 30%**, with the largest gains when demand moves, which is
+most of the day. The 21% is the mean of the seven per-scenario changes; pooled across the whole
+batch it is 19.6%. Past about 900 veh/h per approach the fixed plan wins again, and the repo says
+so.
+
+The page is not a write-up of the model, it is the model: two simulations run in the browser, and
+you can drag either one to orbit the camera, scroll to zoom, hover an approach to read its queue
+and delay, tap an approach on a phone to pin that readout, and change the traffic from the control
+deck on the first screen.
 
 ![The lab: two simulations, identical traffic, one fixed plan and one adaptive controller](assets/screenshot.png)
 
@@ -53,22 +61,25 @@ Ten seeds per cell, 1,800 s per run with the first 420 s discarded. Delay is mea
 per served vehicle, in seconds. Queue is the peak number of stopped vehicles on the approaches.
 Pedestrian wait is the longest wait anyone endured.
 
-| Scenario | Fixed | Actuated | Adaptive | Δ delay | Peak queue | Ped max wait |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Steady peak | 29.2 | 32.6 | 23.0 | −21% | 17 → 12 | 92 → 82 s |
-| Peak build-up | 30.1 | 29.7 | 21.6 | −28% | 16 → 11 | 105 → 85 s |
-| Directional rush | 27.9 | 29.7 | 23.2 | −17% | 18 → 13 | 99 → 99 s |
-| Road closed | 37.0 | 24.5 | 19.9 | −46% | 22 → 9 | 80 → 96 s |
-| Saturated | 51.8 | 57.8 | 55.5 | +7% | 30 → 27 | 149 → 91 s |
-| School gate | 21.6 | 25.0 | 20.3 | −6% | 9 → 8 | 68 → 87 s |
-| Rain | 35.3 | 34.7 | 23.5 | −33% | 20 → 12 | 122 → 81 s |
+| Scenario | Fixed | Actuated | Adaptive | Δ delay | p95 delay | Peak queue | Ped max wait |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Steady peak | 29.2 | 32.6 | 23.0 | −21% | 67.3 → 84.7 s | 17 → 12 | 92 → 82 s |
+| Peak build-up | 30.1 | 29.7 | 21.6 | −28% | 74.0 → 81.5 s | 16 → 11 | 105 → 85 s |
+| Directional rush | 27.9 | 29.7 | 23.2 | −17% | 75.2 → 96.7 s | 18 → 13 | 99 → 99 s |
+| Road closed | 37.0 | 24.5 | 19.9 | −46% | 94.3 → 89.2 s | 22 → 9 | 80 → 96 s |
+| Saturated | 51.8 | 57.8 | 55.5 | +7% | 122.6 → 120.4 s | 30 → 27 | 149 → 91 s |
+| School gate | 21.6 | 25.0 | 20.3 | −6% | 52.9 → 81.6 s | 9 → 8 | 68 → 87 s |
+| Rain | 35.3 | 34.7 | 23.5 | −33% | 85.7 → 83.8 s | 20 → 12 | 122 → 81 s |
 
-Mean across scenarios: **−21% delay, −30% peak queue, −4.5% CO₂** (the emissions figure comes from
-the idling model described below, so treat it as a direction rather than a measurement).
+Mean of the seven per-scenario changes: **−21% delay, −30% peak queue, −4.5% CO₂** (the emissions
+figure comes from the idling model described below, so treat it as a direction rather than a
+measurement). Pooled across all seven scenarios, mean delay falls 19.6%. The p95 column is the
+95th percentile of the same per-vehicle delays: adaptive control trades a shorter average for a
+longer tail on some scenarios, and that is in the table rather than left out of it.
 
 ![Mean delay against demand](assets/sweep.png)
 
-The sweep is the honest part. Adaptive pays from 300 to about 895 veh/h per approach. Past that the
+The sweep is the honest part. Adaptive pays from 300 to about 900 veh/h per approach. Past that the
 junction is over capacity, and a long fixed cycle loses less green to transitions than a controller
 that keeps re-deciding. Two results in the table are worse for adaptive: saturated demand, and the
 school-gate scenario where pedestrian minimums dominate and there is little to reallocate.
