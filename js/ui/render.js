@@ -1,7 +1,7 @@
 // Drawn from the model's own state, so the picture cannot show something the
-// simulation is not doing. One fixed oblique camera, perspective projection,
-// boxes with shaded faces and cast shadows: depth comes from the projection,
-// not from a stack of 2D tricks.
+// simulation is not doing. One oblique camera shared by both panels,
+// perspective projection, boxes with shaded faces and cast shadows: depth
+// comes from the projection, not from a stack of 2D tricks.
 
 import {
   DIRS,
@@ -18,9 +18,49 @@ const CROSSWALK_NEAR = 11;
 const CROSSWALK_FAR = 13;
 const LANE_EDGE = [1.75, 5.25, 8.75]; // lane boundaries, metres from the centre line
 
-// Camera: south-west of the junction, high enough to look into all four
-// approaches, close enough that a car still has a readable side and roof.
-const CAMERA = { azimuth: 0.4, elevation: 0.58, distance: 176, fov: 0.48 };
+// The camera object is shared and mutable: both panels read it, so orbiting
+// one keeps the pair aligned. Elevation is clamped short of vertical because
+// the camera basis degenerates when the view direction meets the up vector.
+// A raised three-quarter view: high enough that no building hides an approach,
+// close enough that a car still has a readable side and roof.
+export const DEFAULT_CAMERA = { azimuth: 0.78, elevation: 0.95, distance: 152 };
+export const CAMERA_LIMITS = {
+  minElevation: 0.1,
+  maxElevation: 1.44,
+  minDistance: 96,
+  maxDistance: 430,
+  planElevation: 1.44,
+};
+export const camera = { ...DEFAULT_CAMERA };
+const FOV = 0.48;
+
+export function resetCamera() {
+  Object.assign(camera, DEFAULT_CAMERA);
+}
+
+export function setPlanView(on) {
+  if (on) {
+    camera.elevation = CAMERA_LIMITS.planElevation;
+    camera.azimuth = 0;
+  } else {
+    Object.assign(camera, DEFAULT_CAMERA);
+  }
+}
+
+export function orbitCamera(dx, dy) {
+  camera.azimuth += dx * 0.004;
+  camera.elevation = Math.min(
+    CAMERA_LIMITS.maxElevation,
+    Math.max(CAMERA_LIMITS.minElevation, camera.elevation + dy * 0.004),
+  );
+}
+
+export function zoomCamera(factor) {
+  camera.distance = Math.min(
+    CAMERA_LIMITS.maxDistance,
+    Math.max(CAMERA_LIMITS.minDistance, camera.distance * factor),
+  );
+}
 
 const BODY = { length: 4.6, width: 1.85, height: 1.34 };
 const LIGHT = unit([0.42, -0.52, 0.74]);
@@ -35,8 +75,8 @@ const COLORS = {
   crosswalk: 'rgba(255,255,255,0.3)',
   walk: 'rgba(74,217,145,0.42)',
   building: '#101417',
-  buildingTop: '#1b2126',
-  pavement: '#1d2226',
+  buildingTop: '#171d20',
+  pavement: '#191e21',
   stopped: [255, 90, 54],
   moving: [183, 189, 186],
   glass: [44, 54, 62],
@@ -52,6 +92,8 @@ export class Renderer {
     this.ctx = canvas.getContext('2d');
     this.paths = {};
     this.shades = new Map();
+    this.groundCanvas = null;
+    this.groundKey = '';
     this.resize();
   }
 
@@ -66,9 +108,17 @@ export class Renderer {
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this.cx = this.w / 2;
     this.cy = this.h * 0.52;
-    this.focal = this.h / 2 / Math.tan(CAMERA.fov / 2);
+    this.focal = this.h / 2 / Math.tan(FOV / 2);
     this.cam = cameraBasis();
-    this.ground = null;
+    this.groundKey = '';
+  }
+
+  // The camera object is shared, so a renderer picks up an orbit by calling
+  // this before it draws.
+  syncCamera() {
+    this.cam = cameraBasis();
+    this.focal = this.h / 2 / Math.tan(FOV / 2);
+    this.groundKey = '';
   }
 
   project(x, y, z) {
@@ -94,26 +144,111 @@ export class Renderer {
     return this.paths[key];
   }
 
-  draw(sim) {
+  draw(sim, highlight = null) {
     const ctx = this.ctx;
-    if (!this.ground) this.buildGround();
+    const key = `${this.w}x${this.h}x${camera.azimuth.toFixed(3)}x${camera.elevation.toFixed(3)}x${camera.distance.toFixed(1)}`;
+    if (!this.groundCanvas || this.groundKey !== key) this.buildGround(key);
     ctx.clearRect(0, 0, this.w, this.h);
-    ctx.drawImage(this.ground, 0, 0, this.w, this.h);
+    ctx.drawImage(this.groundCanvas, 0, 0, this.w, this.h);
 
     this.drawWalkTint(ctx, sim);
+    if (highlight) this.drawApproachHighlight(ctx, sim, highlight);
     this.drawShadows(ctx, sim);
     this.drawStopLines(ctx, sim);
     this.drawScene(ctx, sim);
     this.drawHiddenQueues(ctx, sim);
     this.drawScaleBar(ctx);
+    if (highlight) this.strokeApproach(ctx, sim, highlight);
+  }
+
+  /* ---------------------------------------------------------------- */
+  /* pointer hit-testing and the approach highlight                    */
+  /* ---------------------------------------------------------------- */
+
+  // The visible part of one leg's carriageway, in world metres. Hovering
+  // anywhere on the leg picks that approach.
+  approachQuad(dir, cfg) {
+    const near = cfg.stopLine + 3;
+    const far = cfg.stopLine - 105;
+    return [
+      pointAt(dir, far, -ROAD_HALF),
+      pointAt(dir, far, ROAD_HALF),
+      pointAt(dir, near, ROAD_HALF),
+      pointAt(dir, near, -ROAD_HALF),
+    ];
+  }
+
+  // Canvas-local pointer position to an approach, or null. Screen-space point
+  // in polygon, because that is the region the viewer is actually pointing at.
+  hitApproach(px, py, cfg) {
+    for (const dir of DIRS) {
+      const quad = this.approachQuad(dir, cfg);
+      const pts = [];
+      let ok = true;
+      for (const p of quad) {
+        const q = this.project(p[0], p[1], 0);
+        if (!q) {
+          ok = false;
+          break;
+        }
+        pts.push(q);
+      }
+      if (!ok) continue;
+      if (pointInPolygon(px, py, pts)) return dir;
+    }
+    return null;
+  }
+
+  drawApproachHighlight(ctx, sim, dir) {
+    const quad = this.approachQuad(dir, sim.cfg);
+    this.poly(
+      ctx,
+      quad.map((p) => [p[0], p[1], 0]),
+      'rgba(255,176,46,0.10)',
+    );
+    // The junction half of the leg, so the eye follows the queue into the box.
+    const a = pointAt(dir, sim.cfg.stopLine + 3, -ROAD_HALF);
+    const b = pointAt(dir, sim.cfg.stopLine + 3, ROAD_HALF);
+    const c = pointAt(dir, 0, ROAD_HALF);
+    const d = pointAt(dir, 0, -ROAD_HALF);
+    this.poly(ctx, [[a[0], a[1], 0], [b[0], b[1], 0], [c[0], c[1], 0], [d[0], d[1], 0]], 'rgba(255,176,46,0.06)');
+  }
+
+  strokeApproach(ctx, sim, dir) {
+    const quad = this.approachQuad(dir, sim.cfg).map((p) => [p[0], p[1], 0]);
+    const pts = this.projectAll(quad);
+    if (!pts) return;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,176,46,0.95)';
+    ctx.lineWidth = 1.6;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length; i += 1) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+    ctx.stroke();
+
+    // Stop line across the approach, the thing the queue is waiting for.
+    const a = this.project(...pointAt(dir, sim.cfg.stopLine, -ROAD_HALF), 0);
+    const b = this.project(...pointAt(dir, sim.cfg.stopLine, ROAD_HALF), 0);
+    if (a && b) {
+      ctx.strokeStyle = 'rgba(255,176,46,0.95)';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1]);
+      ctx.lineTo(b[0], b[1]);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   /* ---------------------------------------------------------------- */
   /* static ground                                                     */
   /* ---------------------------------------------------------------- */
 
-  buildGround() {
-    const canvas = document.createElement('canvas');
+  buildGround(key) {
+    if (!this.groundCanvas) this.groundCanvas = document.createElement('canvas');
+    const canvas = this.groundCanvas;
     canvas.width = Math.round(this.w * this.dpr);
     canvas.height = Math.round(this.h * this.dpr);
     const g = canvas.getContext('2d');
@@ -144,7 +279,7 @@ export class Renderer {
     this.groundMarkings(g);
     this.groundBuildings(g);
 
-    this.ground = canvas;
+    this.groundKey = key || '';
   }
 
   groundMarkings(g) {
@@ -463,13 +598,13 @@ export class Renderer {
       const p = this.project(wx, wy, 0);
       if (!p) continue;
       const label = `${hidden} more`;
-      const x = Math.min(this.w - 34, Math.max(34, p[0]));
-      const y = Math.min(this.h - 14, Math.max(14, p[1]));
-      ctx.font = '9px "Plex Mono", monospace';
+      const x = Math.min(this.w - 44, Math.max(44, p[0]));
+      const y = Math.min(this.h - 16, Math.max(16, p[1]));
+      ctx.font = '12px "Plex Mono", monospace';
       const textWidth = ctx.measureText(label).width;
-      ctx.fillStyle = 'rgba(8,9,10,0.78)';
+      ctx.fillStyle = 'rgba(8,9,10,0.86)';
       ctx.beginPath();
-      ctx.roundRect(x - textWidth / 2 - 4, y - 7, textWidth + 8, 13, 2);
+      ctx.roundRect(x - textWidth / 2 - 5, y - 9, textWidth + 10, 18, 3);
       ctx.fill();
       ctx.fillStyle = '#ff5a36';
       ctx.textAlign = 'center';
@@ -486,8 +621,8 @@ export class Renderer {
     if (!a || !b) return;
     const px = Math.hypot(b[0] - a[0], b[1] - a[1]);
     const x0 = 16;
-    const y0 = this.h - 18;
-    ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+    const y0 = this.h - 20;
+    ctx.strokeStyle = 'rgba(255,255,255,0.45)';
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(x0, y0);
@@ -497,9 +632,9 @@ export class Renderer {
     ctx.moveTo(x0 + px, y0 - 3);
     ctx.lineTo(x0 + px, y0 + 3);
     ctx.stroke();
-    ctx.fillStyle = 'rgba(255,255,255,0.45)';
-    ctx.font = '9px "Plex Mono", monospace';
-    ctx.fillText('20 m', x0 + px + 6, y0 + 3);
+    ctx.fillStyle = 'rgba(236,235,232,0.72)';
+    ctx.font = '12px "Plex Mono", monospace';
+    ctx.fillText('20 m', x0 + px + 8, y0 + 4);
   }
 
   /* ---------------------------------------------------------------- */
@@ -574,7 +709,7 @@ export class Renderer {
 /* ------------------------------------------------------------------ */
 
 function cameraBasis() {
-  const { azimuth, elevation, distance } = CAMERA;
+  const { azimuth, elevation, distance } = camera;
   const ch = Math.cos(elevation);
   const eye = [
     -distance * ch * Math.sin(azimuth),
@@ -587,6 +722,19 @@ function cameraBasis() {
   const r = unit(cross(up, f));
   const u = cross(f, r);
   return { eye, f, r, u };
+}
+
+// Screen-space point in polygon, used by the pointer hit-test.
+function pointInPolygon(x, y, pts) {
+  let inside = false;
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i, i += 1) {
+    const xi = pts[i][0];
+    const yi = pts[i][1];
+    const xj = pts[j][0];
+    const yj = pts[j][1];
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inside = !inside;
+  }
+  return inside;
 }
 
 function cross(a, b) {
