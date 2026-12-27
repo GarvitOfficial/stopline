@@ -1,6 +1,8 @@
 # Stopline
 
-**[Live demo](https://garvitbhardwaj.dev/stopline/)** · [Source](https://github.com/GarvitOfficial/stopline)
+A traffic-signal lab for one four-leg junction, running Webster fixed-time, actuated and max-pressure control on identical arrivals: max-pressure cuts mean delay 21% and peak queues 30%, and the repo shows the demand where it stops winning. **[Live demo →](https://garvitbhardwaj.dev/stopline/)** · [Source](https://github.com/GarvitOfficial/stopline)
+
+Built for UrbanForge: Engineering Tomorrow's Cities, submitted 27 December 2026.
 
 [![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://garvitbhardwaj.dev/stopline/)
 ![dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
@@ -8,16 +10,13 @@
 ![tests](https://img.shields.io/badge/tests-node%20--test-blue)
 ![licence](https://img.shields.io/badge/licence-MIT-blue)
 
-**Adaptive signal control for a saturated four-leg junction.**
-
 Most signalised junctions run a timing plan: one cycle length and four green splits, computed
 once from a traffic count, then run open loop for years. Stopline is a control lab that asks what
 that plan leaves on the table. It simulates one four-leg intersection vehicle by vehicle, runs
 three controllers against identical traffic, and measures the difference in delay, queueing,
 pedestrian service and idling emissions.
 
-The short version: **mean vehicle delay falls 21% against a Webster-timed fixed plan across seven
-demand scenarios, and peak queues fall 30%**, with the largest gains when demand moves, which is
+The gains are largest when demand moves, which is
 most of the day. Past about 895 veh/h per approach the fixed plan wins again, and the repo says so.
 
 ![The lab: two simulations, identical traffic, one fixed plan and one adaptive controller](assets/screenshot.png)
