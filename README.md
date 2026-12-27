@@ -1,5 +1,13 @@
 # Stopline
 
+**[Live demo](https://garvitbhardwaj.dev/stopline/)** · [Source](https://github.com/GarvitOfficial/stopline)
+
+[![live demo](https://img.shields.io/badge/demo-live-brightgreen)](https://garvitbhardwaj.dev/stopline/)
+![dependencies](https://img.shields.io/badge/dependencies-none-brightgreen)
+![build](https://img.shields.io/badge/build-none-brightgreen)
+![tests](https://img.shields.io/badge/tests-node%20--test-blue)
+![licence](https://img.shields.io/badge/licence-MIT-blue)
+
 **Adaptive signal control for a saturated four-leg junction.**
 
 Most signalised junctions run a timing plan: one cycle length and four green splits, computed
@@ -172,6 +180,10 @@ node tools/batch.mjs  # regenerate data/results.js
 
 `tools/batch.mjs` runs 210 simulations and the demand sweep in about twenty seconds. There are no
 dependencies: no framework, no build step, no API keys, no network calls.
+
+## Tech stack
+
+Vanilla JavaScript modules and a hand-drawn canvas: no framework, no build step, no dependencies. The junction model, the three controllers and the batch runner are plain ES modules under `js/`; the tests run on Node's built-in runner (`node --test`), and `tools/batch.mjs` produces the sweep table. The repository root is the site.
 
 ## Repository layout
 
