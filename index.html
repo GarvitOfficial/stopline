@@ -31,21 +31,64 @@
     <main id="top">
       <!-- ---------------------------------------------------------- problem -->
       <section class="hero" aria-labelledby="hero-title">
-        <div class="hero-top">
-          <div>
-            <h1 id="hero-title">A four-phase junction gives away twenty seconds of every cycle before a single vehicle moves.</h1>
+        <p class="eyebrow"><span class="live-dot" aria-hidden="true"></span>Live control lab, running in this tab</p>
+        <h1 id="hero-title">A four-phase junction gives away twenty seconds of every cycle before a single vehicle moves.</h1>
+
+        <p class="framing">
+          Stopline is a working traffic-signal lab: two simulations of the same four-leg junction,
+          running in this tab right now on identical traffic. One runs the fixed timing plan most
+          junctions actually run, the other watches the queue and re-decides. Drag a canvas to orbit
+          it, point at an approach to read its queue, change the traffic on the right. The gap between
+          the two columns is the cost of a plan nobody is watching.
+        </p>
+
+        <div class="hero-row">
+          <div class="hero-copy">
             <p class="lede">
-              The rest is a timing plan written for one hour of one day, then left running in a city
-              that has changed. Stopline simulates one junction vehicle by vehicle and measures what
-              that plan costs against a controller that watches the queue instead.
+              The rest of the cycle is a timing plan written for one hour of one day, then left running in
+              a city that has changed.
             </p>
+            <ul class="headline-stats">
+              <li><b id="stat-delay">-</b><span>mean delay change, averaged over the seven scenarios</span></li>
+              <li><b id="stat-queue">-</b><span>peak queue</span></li>
+              <li><b>7</b><span>demand scenarios, 10 seeds each</span></li>
+              <li><b id="stat-capacity">-</b><span>veh/h per approach, where the fixed plan wins again</span></li>
+            </ul>
+            <p class="stat-note" id="stat-note"></p>
           </div>
-          <ul class="headline-stats">
-            <li><b id="stat-delay">-</b><span>mean delay, adaptive vs fixed</span></li>
-            <li><b id="stat-queue">-</b><span>peak queue</span></li>
-            <li><b>7</b><span>demand scenarios, 10 seeds each</span></li>
-            <li><b id="stat-capacity">-</b><span>veh/h per approach, where the fixed plan wins again</span></li>
-          </ul>
+
+          <aside class="deck" aria-labelledby="deck-title">
+            <div class="deck-head">
+              <h2 id="deck-title">Drive it</h2>
+              <p>Drag a canvas to orbit, scroll to zoom, double-click to reset.</p>
+            </div>
+            <div class="control-row">
+              <span class="label" id="scenario-label">Scenario</span>
+              <div class="chips" id="scenario-chips" role="group" aria-labelledby="scenario-label"></div>
+            </div>
+            <div class="control-row">
+              <span class="label">Run</span>
+              <div class="chips">
+                <button class="run" id="run" type="button">Run</button>
+                <button class="chip" id="pause" type="button" aria-pressed="false">Pause</button>
+                <button class="chip" id="speed" type="button">8x</button>
+                <button class="chip" id="seed" type="button">new seed</button>
+                <button class="chip" id="walk" type="button" aria-pressed="false">slow walkers</button>
+                <button class="chip" id="plan" type="button" aria-pressed="false">plan view</button>
+              </div>
+            </div>
+            <div class="sliders">
+              <label class="slider">
+                <span class="label">Demand <b id="demand-out">640</b> veh/h</span>
+                <input type="range" id="demand" min="300" max="1000" step="20" value="640" />
+              </label>
+              <label class="slider">
+                <span class="label">Pedestrians <b id="ped-out">50</b> /h</span>
+                <input type="range" id="ped" min="0" max="300" step="10" value="50" />
+              </label>
+            </div>
+            <p class="lab-note" id="lab-note"></p>
+          </aside>
         </div>
       </section>
 
@@ -69,7 +112,10 @@
               </div>
               <div class="live"><b data-live="delay">0.0</b><span>s/veh</span></div>
             </header>
-            <canvas data-canvas="fixed" width="700" height="466" aria-label="Fixed-time signal simulation"></canvas>
+            <div class="canvas-wrap">
+              <canvas data-canvas="fixed" width="700" height="466" aria-label="Fixed-time signal simulation. Drag to orbit, scroll to zoom, hover an approach to read its queue."></canvas>
+              <div class="readout" data-readout="fixed" hidden></div>
+            </div>
             <footer>
               <span><i class="sw stop"></i>stopped</span>
               <span><i class="sw move"></i>moving</span>
@@ -86,7 +132,10 @@
               </div>
               <div class="live"><b data-live="delay">0.0</b><span>s/veh</span></div>
             </header>
-            <canvas data-canvas="adaptive" width="700" height="466" aria-label="Adaptive signal simulation"></canvas>
+            <div class="canvas-wrap">
+              <canvas data-canvas="adaptive" width="700" height="466" aria-label="Adaptive signal simulation. Drag to orbit, scroll to zoom, hover an approach to read its queue."></canvas>
+              <div class="readout" data-readout="adaptive" hidden></div>
+            </div>
             <footer>
               <span><i class="sw stop"></i>stopped</span>
               <span><i class="sw move"></i>moving</span>
@@ -96,29 +145,9 @@
           </div>
         </div>
 
-        <div class="controls">
-          <div class="control-row">
-            <span class="label" id="scenario-label">Scenario</span>
-            <div class="chips" id="scenario-chips" role="group" aria-labelledby="scenario-label"></div>
-          </div>
-          <div class="control-row">
-            <span class="label">Run</span>
-            <div class="chips">
-              <button class="chip" id="speed" type="button">8x</button>
-              <button class="chip" id="seed" type="button">new seed</button>
-              <button class="chip" id="walk" type="button" aria-pressed="false">slow walkers</button>
-            </div>
-            <label class="slider">
-              <span class="label">Demand <b id="demand-out">640</b> veh/h</span>
-              <input type="range" id="demand" min="300" max="1000" step="20" value="640" />
-            </label>
-            <label class="slider">
-              <span class="label">Pedestrians <b id="ped-out">50</b> /h</span>
-              <input type="range" id="ped" min="0" max="300" step="10" value="50" />
-            </label>
-          </div>
-        </div>
-        <p class="lab-note" id="lab-note"></p>
+        <p class="verdict" id="verdict" aria-live="polite">
+          This seed: adaptive <b>0.0</b> vs fixed <b>0.0</b> s/veh. Lower is better.
+        </p>
       </section>
 
       <!-- ---------------------------------------------------------- how it works -->
@@ -166,47 +195,47 @@
           </ol>
 
           <figure class="schematic">
-            <svg viewBox="0 0 420 300" role="img" aria-labelledby="schematic-title">
+            <svg viewBox="0 0 500 300" role="img" aria-labelledby="schematic-title">
               <title id="schematic-title">The control loop: detector, queue estimate, pressure score, phase decision, signal head</title>
               <defs>
                 <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
-                  <path d="M0,0 L10,5 L0,10 z" fill="#5c6366" />
+                  <path d="M0,0 L10,5 L0,10 z" fill="#8e9598" />
                 </marker>
               </defs>
-              <g font-family="Plex Mono, monospace" font-size="9" fill="#8b9195">
-                <rect x="8" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="62" y="32" text-anchor="middle" fill="#cfd4d2">loop detector</text>
-                <text x="62" y="44" text-anchor="middle">45 m of lane</text>
+              <g font-family="Plex Mono, monospace" font-size="12" fill="#aeb4b7">
+                <rect x="2" y="16" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="78" y="34" text-anchor="middle" fill="#ecebe8">loop detector</text>
+                <text x="78" y="50" text-anchor="middle">45 m of lane</text>
 
-                <rect x="156" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="210" y="32" text-anchor="middle" fill="#cfd4d2">queue per lane</text>
-                <text x="210" y="44" text-anchor="middle">vehicles, 10 Hz</text>
+                <rect x="174" y="16" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="250" y="34" text-anchor="middle" fill="#ecebe8">queue per lane</text>
+                <text x="250" y="50" text-anchor="middle">vehicles, 10 Hz</text>
 
-                <rect x="304" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="358" y="32" text-anchor="middle" fill="#cfd4d2">pressure per phase</text>
-                <text x="358" y="44" text-anchor="middle">upstream - receiving</text>
+                <rect x="346" y="16" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="422" y="34" text-anchor="middle" fill="#ecebe8">pressure per phase</text>
+                <text x="422" y="50" text-anchor="middle">upstream - receiving</text>
 
-                <rect x="156" y="120" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="210" y="134" text-anchor="middle" fill="#cfd4d2">phase decision</text>
-                <text x="210" y="146" text-anchor="middle">every 5 s</text>
+                <rect x="174" y="118" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="250" y="136" text-anchor="middle" fill="#ecebe8">phase decision</text>
+                <text x="250" y="152" text-anchor="middle">every 5 s</text>
 
-                <rect x="156" y="222" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="210" y="236" text-anchor="middle" fill="#cfd4d2">signal heads</text>
-                <text x="210" y="248" text-anchor="middle">green / yellow / red</text>
+                <rect x="174" y="220" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="250" y="238" text-anchor="middle" fill="#ecebe8">signal heads</text>
+                <text x="250" y="254" text-anchor="middle">green / yellow / red</text>
 
-                <rect x="304" y="120" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
-                <text x="358" y="134" text-anchor="middle" fill="#ffb02e">guards</text>
-                <text x="358" y="146" text-anchor="middle">min green, starve</text>
+                <rect x="346" y="118" width="152" height="44" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="422" y="136" text-anchor="middle" fill="#ffb02e">guards</text>
+                <text x="422" y="152" text-anchor="middle">min green, starve</text>
 
-                <line x1="116" y1="35" x2="150" y2="35" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="264" y1="35" x2="298" y2="35" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="358" y1="52" x2="358" y2="114" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="304" y1="137" x2="270" y2="137" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="210" y1="154" x2="210" y2="216" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="150" y1="239" x2="60" y2="239" stroke="#5c6366" marker-end="url(#arrow)" />
-                <line x1="60" y1="239" x2="60" y2="58" stroke="#5c6366" marker-end="url(#arrow)" />
-                <text x="66" y="196" fill="#6f7578">vehicles</text>
-                <text x="66" y="208" fill="#6f7578">move</text>
+                <line x1="156" y1="38" x2="168" y2="38" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="328" y1="38" x2="340" y2="38" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="422" y1="60" x2="422" y2="112" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="346" y1="140" x2="332" y2="140" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="250" y1="162" x2="250" y2="214" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="174" y1="242" x2="56" y2="242" stroke="#8e9598" marker-end="url(#arrow)" />
+                <line x1="56" y1="242" x2="56" y2="64" stroke="#8e9598" marker-end="url(#arrow)" />
+                <text x="62" y="196" fill="#9aa1a4">vehicles</text>
+                <text x="62" y="210" fill="#9aa1a4">move</text>
               </g>
             </svg>
             <figcaption>
@@ -229,8 +258,10 @@
 
         <figure class="table-figure">
           <figcaption>
-            Table 1. Mean control delay per served vehicle, seconds, with the peak queue and the
-            longest pedestrian wait. Lower is better in every column.
+            Table 1. Mean control delay per served vehicle, seconds, with the 95th percentile, the
+            peak queue and the longest pedestrian wait. Lower is better in every column, and the
+            arrows read fixed → adaptive. On a phone the same seven numbers are laid out as one card
+            per scenario.
           </figcaption>
           <div class="table-wrap">
             <table id="results-table">
@@ -241,6 +272,7 @@
                   <th scope="col">Actuated</th>
                   <th scope="col">Adaptive</th>
                   <th scope="col">Change</th>
+                  <th scope="col">p95 delay</th>
                   <th scope="col">Queue</th>
                   <th scope="col">Ped max wait</th>
                 </tr>
@@ -248,6 +280,7 @@
               <tbody></tbody>
             </table>
           </div>
+          <div class="evidence-cards" id="results-cards"></div>
         </figure>
 
         <div class="split">
@@ -297,7 +330,10 @@
               <span id="measure-bar"></span>
             </div>
             <p class="measure-out" id="measure-out" aria-live="polite">
-              Not measured yet. The batch table above uses the seven preset scenarios.
+              Running the current settings now, in this tab.
+            </p>
+            <p class="measure-stale" id="measure-stale" hidden>
+              Settings changed since that run. Measure again for the traffic you have set.
             </p>
           </div>
         </div>
@@ -318,7 +354,7 @@
           <article>
             <h3>It stops paying at capacity</h3>
             <p>
-              Past about <b>895 veh/h per approach</b> the fixed plan wins again. The junction is over
+              Past about <b>~900 veh/h per approach</b> the fixed plan wins again. The junction is over
               capacity, and a long cycle loses less green to transitions than a controller that keeps
               re-deciding. Two rows in the table show it: at saturated demand adaptive is 7% worse,
               and at the school gate it is 6% better, which is noise.
