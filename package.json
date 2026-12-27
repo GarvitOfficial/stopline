@@ -1,0 +1,14 @@
+{
+  "name": "stopline",
+  "version": "1.0.0",
+  "description": "Adaptive traffic-signal control for a saturated four-leg junction",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000",
+    "test": "node --test",
+    "batch": "node tools/batch.mjs"
+  },
+  "author": "Garvit Bhardwaj",
+  "license": "MIT"
+}

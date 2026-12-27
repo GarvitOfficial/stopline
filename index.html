@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Stopline: adaptive signal control for a saturated junction</title>
+    <meta
+      name="description"
+      content="One four-leg junction, microscopic traffic, three controllers on identical arrivals: Webster fixed timing, loop-actuated, and max-pressure adaptive control."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230a0b0c'/%3E%3Ccircle cx='16' cy='16' r='6' fill='%23ff5a36'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="css/style.css" />
+  </head>
+  <body>
+    <a class="skip" href="#lab">Skip to the lab</a>
+
+    <header class="top">
+      <a class="brand" href="#top"><span class="dot" aria-hidden="true"></span>STOPLINE</a>
+      <nav aria-label="Sections">
+        <a href="#lab">Lab</a>
+        <a href="#how">How it works</a>
+        <a href="#evidence">Evidence</a>
+        <a href="#limits">Limits</a>
+      </nav>
+      <a class="gh" href="https://github.com/GarvitOfficial/stopline">Repository</a>
+    </header>
+
+    <main id="top">
+      <!-- ---------------------------------------------------------- problem -->
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-top">
+          <div>
+            <h1 id="hero-title">A four-phase junction gives away twenty seconds of every cycle before a single vehicle moves.</h1>
+            <p class="lede">
+              The rest is a timing plan written for one hour of one day, then left running in a city
+              that has changed. Stopline simulates one junction vehicle by vehicle and measures what
+              that plan costs against a controller that watches the queue instead.
+            </p>
+          </div>
+          <ul class="headline-stats">
+            <li><b id="stat-delay">-</b><span>mean delay, adaptive vs fixed</span></li>
+            <li><b id="stat-queue">-</b><span>peak queue</span></li>
+            <li><b>7</b><span>demand scenarios, 10 seeds each</span></li>
+            <li><b id="stat-capacity">-</b><span>veh/h per approach, where the fixed plan wins again</span></li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- ---------------------------------------------------------- what it does -->
+      <section class="lab-section" id="lab" aria-labelledby="lab-title">
+        <div class="lab-head">
+          <h2 id="lab-title">What it does</h2>
+          <p>
+            Two simulations, identical arrivals from the same seed. Left, Webster fixed timing. Right,
+            max-pressure: every five seconds it gives green to the movement with the most to discharge.
+            Red is stopped traffic, so the queue is the picture.
+          </p>
+        </div>
+
+        <div class="lab">
+          <div class="panel" data-controller="fixed">
+            <header>
+              <div>
+                <h3>Fixed time</h3>
+                <p>Webster plan, open loop</p>
+              </div>
+              <div class="live"><b data-live="delay">0.0</b><span>s/veh</span></div>
+            </header>
+            <canvas data-canvas="fixed" width="700" height="466" aria-label="Fixed-time signal simulation"></canvas>
+            <footer>
+              <span><i class="sw stop"></i>stopped</span>
+              <span><i class="sw move"></i>moving</span>
+              <span class="q"><b data-live="queue">0</b> queued</span>
+              <span class="q"><b data-live="cycle">0</b> s cycle</span>
+            </footer>
+          </div>
+
+          <div class="panel accent" data-controller="adaptive">
+            <header>
+              <div>
+                <h3>Adaptive</h3>
+                <p>Max-pressure, closed loop</p>
+              </div>
+              <div class="live"><b data-live="delay">0.0</b><span>s/veh</span></div>
+            </header>
+            <canvas data-canvas="adaptive" width="700" height="466" aria-label="Adaptive signal simulation"></canvas>
+            <footer>
+              <span><i class="sw stop"></i>stopped</span>
+              <span><i class="sw move"></i>moving</span>
+              <span class="q"><b data-live="queue">0</b> queued</span>
+              <span class="q"><b data-live="phase">-</b></span>
+            </footer>
+          </div>
+        </div>
+
+        <div class="controls">
+          <div class="control-row">
+            <span class="label" id="scenario-label">Scenario</span>
+            <div class="chips" id="scenario-chips" role="group" aria-labelledby="scenario-label"></div>
+          </div>
+          <div class="control-row">
+            <span class="label">Run</span>
+            <div class="chips">
+              <button class="chip" id="speed" type="button">8x</button>
+              <button class="chip" id="seed" type="button">new seed</button>
+              <button class="chip" id="walk" type="button" aria-pressed="false">slow walkers</button>
+            </div>
+            <label class="slider">
+              <span class="label">Demand <b id="demand-out">640</b> veh/h</span>
+              <input type="range" id="demand" min="300" max="1000" step="20" value="640" />
+            </label>
+            <label class="slider">
+              <span class="label">Pedestrians <b id="ped-out">50</b> /h</span>
+              <input type="range" id="ped" min="0" max="300" step="10" value="50" />
+            </label>
+          </div>
+        </div>
+        <p class="lab-note" id="lab-note"></p>
+      </section>
+
+      <!-- ---------------------------------------------------------- how it works -->
+      <section class="how" id="how" aria-labelledby="how-title">
+        <div class="section-head">
+          <h2 id="how-title">How it works</h2>
+          <p>
+            About seventeen hundred lines of plain JavaScript: no framework, no build step, no API
+            keys, no network calls. The page runs the same model that produced every number in it.
+          </p>
+        </div>
+
+        <div class="how-grid">
+          <ol class="steps">
+            <li>
+              <h3>The traffic</h3>
+              <p>
+                Each lane is one-dimensional and vehicles follow the Intelligent Driver Model:
+                acceleration falls with speed and with the gap ahead. A red light is a stationary
+                obstacle sitting on the stop line, so queues form, discharge and spill back without
+                anything being scripted. Demand is Poisson per movement, seeded, and receiving links
+                hold a limited number of vehicles, so a blocked exit backs traffic into the junction.
+              </p>
+            </li>
+            <li>
+              <h3>The controllers</h3>
+              <p>
+                Fixed computes one cycle and four splits with Webster's method and runs them open
+                loop. Actuated holds green while a loop detector at the stop line is occupied and
+                drops it after a three-second gap. Adaptive scores each phase by the queue waiting
+                upstream minus what the receiving link can absorb, and serves the highest, with a
+                minimum green that scales with the queue and a hard starvation limit.
+              </p>
+            </li>
+            <li>
+              <h3>Pedestrians</h3>
+              <p>
+                A walk interval opens with the parallel through phase and runs for seven seconds plus
+                the clearance time at the design walking speed, 1.2 m/s or 0.8 with slow walkers on.
+                A phase must be long enough to clear the people waiting on it, and the adaptive
+                controller honours a hard 120-second maximum wait, which is the one place a
+                queue-based policy would otherwise starve a crosswalk.
+              </p>
+            </li>
+          </ol>
+
+          <figure class="schematic">
+            <svg viewBox="0 0 420 300" role="img" aria-labelledby="schematic-title">
+              <title id="schematic-title">The control loop: detector, queue estimate, pressure score, phase decision, signal head</title>
+              <defs>
+                <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                  <path d="M0,0 L10,5 L0,10 z" fill="#5c6366" />
+                </marker>
+              </defs>
+              <g font-family="Plex Mono, monospace" font-size="9" fill="#8b9195">
+                <rect x="8" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="62" y="32" text-anchor="middle" fill="#cfd4d2">loop detector</text>
+                <text x="62" y="44" text-anchor="middle">45 m of lane</text>
+
+                <rect x="156" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="210" y="32" text-anchor="middle" fill="#cfd4d2">queue per lane</text>
+                <text x="210" y="44" text-anchor="middle">vehicles, 10 Hz</text>
+
+                <rect x="304" y="18" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="358" y="32" text-anchor="middle" fill="#cfd4d2">pressure per phase</text>
+                <text x="358" y="44" text-anchor="middle">upstream - receiving</text>
+
+                <rect x="156" y="120" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="210" y="134" text-anchor="middle" fill="#cfd4d2">phase decision</text>
+                <text x="210" y="146" text-anchor="middle">every 5 s</text>
+
+                <rect x="156" y="222" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="210" y="236" text-anchor="middle" fill="#cfd4d2">signal heads</text>
+                <text x="210" y="248" text-anchor="middle">green / yellow / red</text>
+
+                <rect x="304" y="120" width="108" height="34" rx="2" fill="#111415" stroke="#2a2f31" />
+                <text x="358" y="134" text-anchor="middle" fill="#ffb02e">guards</text>
+                <text x="358" y="146" text-anchor="middle">min green, starve</text>
+
+                <line x1="116" y1="35" x2="150" y2="35" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="264" y1="35" x2="298" y2="35" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="358" y1="52" x2="358" y2="114" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="304" y1="137" x2="270" y2="137" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="210" y1="154" x2="210" y2="216" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="150" y1="239" x2="60" y2="239" stroke="#5c6366" marker-end="url(#arrow)" />
+                <line x1="60" y1="239" x2="60" y2="58" stroke="#5c6366" marker-end="url(#arrow)" />
+                <text x="66" y="196" fill="#6f7578">vehicles</text>
+                <text x="66" y="208" fill="#6f7578">move</text>
+              </g>
+            </svg>
+            <figcaption>
+              One decision cycle. The pedestrian guarantee enters at the guards, not at the detector.
+            </figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <!-- ---------------------------------------------------------- evidence -->
+      <section class="evidence" id="evidence" aria-labelledby="evidence-title">
+        <div class="section-head">
+          <h2 id="evidence-title">Evidence</h2>
+          <p>
+            Every run uses the same arrival stream, so a difference between columns is the controller
+            and nothing else. Ten seeds per cell; the spread is the seed-to-seed standard deviation of
+            mean delay.
+          </p>
+        </div>
+
+        <figure class="table-figure">
+          <figcaption>
+            Table 1. Mean control delay per served vehicle, seconds, with the peak queue and the
+            longest pedestrian wait. Lower is better in every column.
+          </figcaption>
+          <div class="table-wrap">
+            <table id="results-table">
+              <thead>
+                <tr>
+                  <th scope="col">Scenario</th>
+                  <th scope="col">Fixed</th>
+                  <th scope="col">Actuated</th>
+                  <th scope="col">Adaptive</th>
+                  <th scope="col">Change</th>
+                  <th scope="col">Queue</th>
+                  <th scope="col">Ped max wait</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </figure>
+
+        <div class="split">
+          <figure class="chart-card">
+            <figcaption>
+              <h3>Where the gain comes from, and where it stops</h3>
+              <p>
+                Steady demand swept from 300 to 1,000 veh/h per approach, three seeds per point.
+                Adaptive pays until the junction runs out of capacity; past that a long fixed cycle
+                wastes less green on transitions.
+              </p>
+            </figcaption>
+            <div id="sweep-chart"></div>
+          </figure>
+
+          <figure class="check-card">
+            <figcaption>
+              <h3>Model checks</h3>
+              <p>Run with <code>node --test</code>, ten tests, all passing.</p>
+            </figcaption>
+            <ul class="checks">
+              <li><span>Lane discharge, measured</span><b id="check-sat">-</b></li>
+              <li><span>Saturation flow the timing plan assumes</span><b>1,800 veh/h</b></li>
+              <li><span>Vehicles accounted for</span><b id="check-conservation">-</b></li>
+              <li><span>Red-light violations</span><b>0 in 6,000 steps</b></li>
+              <li><span>Repeatability</span><b>identical from a seed</b></li>
+            </ul>
+            <p class="check-note">
+              The discharge test holds one lane at green for twenty minutes with no downstream
+              constraint. If the model's own capacity did not match the figure the timing plan uses,
+              every comparison above would be measuring the wrong thing.
+            </p>
+          </figure>
+        </div>
+
+        <div class="measure" id="measure">
+          <div class="measure-copy">
+            <h3>Measure your own settings</h3>
+            <p>
+              The table is a batch of seven fixed scenarios. This runs the settings currently in the
+              lab above, five seeds each, in your browser: fixed against adaptive, nothing cached.
+            </p>
+          </div>
+          <div class="measure-run">
+            <button class="button" id="measure-run" type="button">Measure these settings</button>
+            <div class="measure-progress" id="measure-progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" hidden>
+              <span id="measure-bar"></span>
+            </div>
+            <p class="measure-out" id="measure-out" aria-live="polite">
+              Not measured yet. The batch table above uses the seven preset scenarios.
+            </p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ---------------------------------------------------------- limits -->
+      <section class="limits" id="limits" aria-labelledby="limits-title">
+        <div class="section-head">
+          <h2 id="limits-title">Limits</h2>
+          <p>
+            What this model says, and what it does not. A control policy that looks good only inside
+            its own assumptions is worth nothing to a city, so the failures are here rather than in a
+            footnote.
+          </p>
+        </div>
+
+        <div class="limit-grid">
+          <article>
+            <h3>It stops paying at capacity</h3>
+            <p>
+              Past about <b>895 veh/h per approach</b> the fixed plan wins again. The junction is over
+              capacity, and a long cycle loses less green to transitions than a controller that keeps
+              re-deciding. Two rows in the table show it: at saturated demand adaptive is 7% worse,
+              and at the school gate it is 6% better, which is noise.
+            </p>
+            <p>
+              A production version would switch to a long fixed cycle above capacity and keep the
+              adaptive policy for the rest of the day. That switch is not implemented.
+            </p>
+          </article>
+          <article>
+            <h3>One junction is not a city</h3>
+            <p>
+              There is no coordination with neighbouring signals, so no green waves and no answer to
+              what an adaptive junction does to the one upstream of it. Arrivals are Poisson rather
+              than platoons released by the previous signal, which flatters a queue-based controller.
+            </p>
+            <p>
+              Cars only: no buses, no cyclists, no heavy vehicles with their slower acceleration.
+              Right turns are permitted at all times, which understates their conflict with
+              pedestrians.
+            </p>
+          </article>
+          <article>
+            <h3>The emissions figure is modelled</h3>
+            <p>
+              Fuel comes from 0.6 litres per hour at idle plus 0.075 litres per kilometre moving, and
+              2.31 kg CO₂ per litre. It ranks the controllers honestly and it is not a measurement.
+              The 4.5% saving it reports is the weakest number on this page and should be read as a
+              direction, not a result.
+            </p>
+          </article>
+          <article>
+            <h3>What deploying it would take</h3>
+            <p>
+              Max-pressure needs what an actuated controller already has: vehicle detection at the
+              stop line. A junction with loops could run it as a firmware change or as an edge box
+              between the detector cabinet and the signal head, with no cameras, no cloud and no
+              per-junction licence.
+            </p>
+            <p>
+              The decision is a few microseconds of arithmetic, so the deployment question is
+              detection and sign-off, not compute. Before a trial it needs calibration against one
+              real junction with loop data.
+            </p>
+          </article>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>Stopline, built by Garvit Bhardwaj for UrbanForge 2026</p>
+      <p><a href="https://github.com/GarvitOfficial/stopline">Repository</a> · MIT licence</p>
+    </footer>
+
+    <script type="module" src="js/ui/app.js"></script>
+  </body>
+</html>
