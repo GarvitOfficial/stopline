@@ -32,9 +32,24 @@ function initHero() {
   const queueMean = queue.reduce((a, b) => a + b, 0) / queue.length;
   const cross = crossingPoint();
 
+  // The headline is the mean of the seven per-scenario changes, which is what
+  // the label says. Pooled mean delay across the whole batch falls less, so say
+  // so rather than let a reader recompute a different number.
+  const fixedSum = RESULTS.scenarios.reduce((a, s) => a + s.controllers.fixed.delay.mean, 0);
+  const adaptiveSum = RESULTS.scenarios.reduce((a, s) => a + s.controllers.adaptive.delay.mean, 0);
+  const pooled = pct(fixedSum, adaptiveSum);
+
   document.getElementById('stat-delay').textContent = signed(mean);
   document.getElementById('stat-queue').textContent = signed(queueMean);
-  document.getElementById('stat-capacity').textContent = cross ? String(cross) : '-';
+  document.getElementById('stat-capacity').textContent = cross ? `~${Math.round(cross / 50) * 50}` : '-';
+
+  const note = document.getElementById('stat-note');
+  if (note) {
+    note.textContent =
+      `The delay figure is the mean of the seven per-scenario changes, not a pooled mean: pooled across the ` +
+      `whole batch, mean delay falls ${Math.abs(pooled).toFixed(1)}%. Queue is the mean change in peak queue. ` +
+      `Capacity is read off the sweep, between points 50 veh/h apart.`;
+  }
 }
 
 function initTable() {
@@ -53,10 +68,40 @@ function initTable() {
       <td>${fmt(actuated.delay.mean)} <span class="sd">±${fmt(actuated.delay.sd)}</span></td>
       <td class="${best ? 'best' : ''}">${fmt(adaptive.delay.mean)} <span class="sd">±${fmt(adaptive.delay.sd)}</span></td>
       <td><span class="delta ${delta < 0 ? 'neg' : 'pos'}">${signed(delta)}</span></td>
+      <td>${fmt(fixed.delayP95.mean)} → ${fmt(adaptive.delayP95.mean)}</td>
       <td>${fmt(fixed.queuePeak.mean, 0)} → ${fmt(adaptive.queuePeak.mean, 0)}</td>
       <td>${fmt(fixed.pedWaitMax.mean, 0)} → ${fmt(adaptive.pedWaitMax.mean, 0)} s</td>
     `;
     body.appendChild(row);
+  }
+}
+
+// The same seven metrics as the table, one card per scenario, so a phone reads
+// them without a sideways scroll.
+function initCards() {
+  const host = document.getElementById('results-cards');
+  if (!host) return;
+  host.innerHTML = '';
+  for (const scenario of RESULTS.scenarios) {
+    const fixed = scenario.controllers.fixed;
+    const actuated = scenario.controllers.actuated;
+    const adaptive = scenario.controllers.adaptive;
+    const delta = scenarioDelta(scenario);
+    const best = adaptive.delay.mean < fixed.delay.mean && adaptive.delay.mean < actuated.delay.mean;
+    const card = document.createElement('article');
+    card.className = 'evidence-card';
+    card.innerHTML = `
+      <h3>${scenario.name} <span>${scenario.tag}</span></h3>
+      <dl>
+        <div><dt>Fixed delay</dt><dd>${fmt(fixed.delay.mean)} s/veh <span class="sd">±${fmt(fixed.delay.sd)}</span></dd></div>
+        <div><dt>Actuated delay</dt><dd>${fmt(actuated.delay.mean)} s/veh <span class="sd">±${fmt(actuated.delay.sd)}</span></dd></div>
+        <div><dt>Adaptive delay</dt><dd class="${best ? 'best' : ''}">${fmt(adaptive.delay.mean)} s/veh <span class="sd">±${fmt(adaptive.delay.sd)}</span></dd></div>
+        <div><dt>Change</dt><dd><span class="delta ${delta < 0 ? 'neg' : 'pos'}">${signed(delta)}</span></dd></div>
+        <div><dt>p95 delay</dt><dd>${fmt(fixed.delayP95.mean)} → ${fmt(adaptive.delayP95.mean)} s</dd></div>
+        <div><dt>Peak queue</dt><dd>${fmt(fixed.queuePeak.mean, 0)} → ${fmt(adaptive.queuePeak.mean, 0)}</dd></div>
+        <div><dt>Ped max wait</dt><dd>${fmt(fixed.pedWaitMax.mean, 0)} → ${fmt(adaptive.pedWaitMax.mean, 0)} s</dd></div>
+      </dl>`;
+    host.appendChild(card);
   }
 }
 
@@ -79,7 +124,7 @@ function sweepChart() {
   if (!data || !data.length) return '';
   const w = 720;
   const h = 300;
-  const m = { l: 54, r: 26, t: 22, b: 40 };
+  const m = { l: 58, r: 28, t: 24, b: 42 };
   const xMin = data[0].perApproach;
   const xMax = data[data.length - 1].perApproach;
   const yMax = 110;
@@ -100,19 +145,19 @@ function sweepChart() {
     ${gridY
       .map(
         (v) => `<line x1="${m.l}" y1="${Y(v)}" x2="${w - m.r}" y2="${Y(v)}" stroke="rgba(255,255,255,0.08)" />
-      <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#8b9195" font-size="10" font-family="Plex Mono, monospace">${v}</text>`,
+      <text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end" fill="#aeb4b7" font-size="12" font-family="Plex Mono, monospace">${v}</text>`,
       )
       .join('')}
     ${gridX
       .map(
-        (v) => `<text x="${X(v)}" y="${h - 12}" text-anchor="middle" fill="#8b9195" font-size="10" font-family="Plex Mono, monospace">${v}</text>`,
+        (v) => `<text x="${X(v)}" y="${h - 12}" text-anchor="middle" fill="#aeb4b7" font-size="12" font-family="Plex Mono, monospace">${v}</text>`,
       )
       .join('')}
-    <text x="${m.l - 40}" y="${m.t - 8}" fill="#5f6669" font-size="10" font-family="Plex Mono, monospace">delay, s</text>
+    <text x="${m.l - 46}" y="${m.t - 10}" fill="#9aa1a4" font-size="12" font-family="Plex Mono, monospace">delay, s</text>
     ${cross ? `<line x1="${X(cross)}" y1="${m.t}" x2="${X(cross)}" y2="${h - m.b}" stroke="rgba(255,255,255,0.22)" stroke-dasharray="3 4" />
-      <text x="${X(cross) + 8}" y="${m.t + 4}" fill="#8b9195" font-size="10" font-family="Plex Mono, monospace">capacity ~${Math.round(cross)}</text>` : ''}
-    <path d="${path('fixed')}" fill="none" stroke="#8b9195" stroke-width="2" />
-    <path d="${path('actuated')}" fill="none" stroke="#5a6165" stroke-width="1.6" stroke-dasharray="5 4" />
+      <text x="${X(cross) + 8}" y="${m.t + 4}" fill="#aeb4b7" font-size="12" font-family="Plex Mono, monospace">capacity ~${Math.round(cross / 50) * 50}</text>` : ''}
+    <path d="${path('fixed')}" fill="none" stroke="#aeb4b7" stroke-width="2" />
+    <path d="${path('actuated')}" fill="none" stroke="#7f8689" stroke-width="1.6" stroke-dasharray="5 4" />
     <path d="${path('adaptive')}" fill="none" stroke="#ffb02e" stroke-width="2.4" />
     ${data
       .map((d) => `<circle cx="${X(d.perApproach)}" cy="${Y(d.adaptive)}" r="2.6" fill="#ffb02e" />`)
@@ -129,6 +174,7 @@ function sweepChart() {
 export function initResults() {
   initHero();
   initTable();
+  initCards();
   initChecks();
   const host = document.getElementById('sweep-chart');
   if (host) host.innerHTML = sweepChart();
